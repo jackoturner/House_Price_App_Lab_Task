@@ -1,0 +1,83 @@
+Jack Turner A00011257
+Lab Tasks 17/12/26
+Lab 11 - Deploying an AI Model with FastAPI & Docker
+
+PART 1 - PROJECT STRUCTURE
+house-price-app/
+  app/__init__.py (empty)
+  app/main.py
+  app/schemas.py
+  app/static/index.html
+  train.py
+  requirements.txt
+  Dockerfile
+  docker-compose.yml
+  .dockerignore
+  test_api.py
+  README.md
+
+PART 2 - BUILD AND RUN
+Command: docker compose up -d --build, then docker ps
+The Dockerfile trains the model at build time (RUN python train.py), runs as
+the non-root user appuser, exposes port 8000 and starts Uvicorn on ${PORT}.
+Docker Compose maps 127.0.0.1:8000:8000 and health-checks /health every 30s.
+
+Model training (v1, RandomForestRegressor, n_estimators=50, max_depth=12,
+random_state=42, 80/20 split on the California housing dataset,
+20,640 samples, 8 features):
+  R2: 0.7914662945775148
+  MAE USD: 34670.99
+
+PART 3 - FUNCTIONAL AND VALIDATION TESTING
+Web UI (/) with the default Berkeley, CA values
+(med_inc 8.3, house_age 41, ave_rooms 6.9, ave_bedrms 1, population 322,
+ave_occup 2.5, latitude 37.88, longitude -122.23):
+  Recorded Predicted House Price: $422,249.06
+
+Health endpoint (/health):
+  HTTP 200  {"status": "ok", "model_loaded": true}
+
+Input validation (/docs, POST /predict with house_age = -5):
+  HTTP Status Code: 422
+  Enforcing File: app/schemas.py
+  The Pydantic HouseFeatures schema sets house_age = Field(ge=1, le=100),
+  so FastAPI rejects the request before inference with a validation error:
+  "Input should be greater than or equal to 1".
+
+Automated tests (python -m pytest -v): 9 passed.
+Covered: health check, valid prediction, house_age boundaries
+0 -> 422, 1 -> 200, 100 -> 200, 101 -> 422, "41" -> 422,
+missing longitude -> 422, unexpected extra field -> 422.
+
+PART 4 - DEPLOY LIVE / SUBMISSION CHECKLIST
+1. GitHub Repo:        https://github.com/jackoturner/house-price-app
+2. Container Security: docker exec house-price-api whoami -> appuser
+   (the Dockerfile creates appuser and switches to it with USER appuser,
+   so the container does not run as root)
+3. Docker Hub Image:   https://hub.docker.com/r/____________________/house-price-app
+   Image: docker.io/YOUR_DOCKER_USERNAME/house-price-app:v1
+4. Live Cloud App:     https://____________________.onrender.com
+   Render Web Service from the Docker Hub image, Free tier, PORT = 8000.
+
+FINAL TASK - v2 GradientBoostingRegressor
+train.py modified to use GradientBoostingRegressor instead of
+RandomForestRegressor (saved as train_v2.py), image rebuilt as :v2.
+  v2 R2: 0.7756446042829697
+  v2 MAE USD: 37164.26
+  v2 predicted price for the default Berkeley values: $421,756.81
+  v1 predicted price for the same values:            $422,249.06
+  Difference: v2 is $492.25 lower. On the held-out test set v2 is slightly
+  worse than v1 (R2 0.776 vs 0.791, MAE $37,164 vs $34,671), so for this
+  dataset and these settings the Random Forest generalises a little better,
+  even though the two models agree closely on the Berkeley example.
+
+REFLECTION
+The main thing this lab showed is that training a model is only the first
+step. Wrapping it in FastAPI with a Pydantic schema means invalid inputs are
+rejected with a 422 before they ever reach the model, the /health endpoint
+gives Docker Compose something to probe, and the Dockerfile makes the whole
+service reproducible anywhere Docker runs. Running as a non-root user and
+keeping secrets and virtual environments out of the image with .dockerignore
+are small steps that matter once a service is public. Comparing v1 and v2
+also showed that a different algorithm does not automatically mean a better
+model: Gradient Boosting was slightly worse here on R2 and MAE.
