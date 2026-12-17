@@ -1,6 +1,9 @@
 Jack Turner A00011257
 Lab Tasks 17/12/26
 Lab 11 - Deploying an AI Model with FastAPI & Docker
+Github Username - jackoturner
+Docker Hub Username - jackoturner
+Render Username - jackoturner06@icloud.com
 
 PART 1 - PROJECT STRUCTURE
 house-price-app/
